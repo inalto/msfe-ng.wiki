@@ -12,7 +12,8 @@ quarantine).
 - **Status filters** — All, Blocked (releasable), Clean, Low Spam, High Spam,
   Infected, Attachments, Whitelist, Blacklist, Quarantined.
 - **Search** by From, To, Subject, Message ID or Client IP, combined with a
-  time window (24 hours … 90 days).
+  time window (24 hours … 90 days). For what MailScanner and Exim actually
+  *did* with a message, search its id on the [Logs](Logs) tab.
 - **Refresh** / **auto-refresh** (interval from Settings).
 - Paging: prev / next / jump to page; page size from Settings.
 
@@ -50,7 +51,8 @@ be trusted) and the full **headers**.
 
 **Actions** (also need the stored copy):
 - **Learn as ham / spam / spam & report / Forget** — trains SpamAssassin's Bayes
-  filter (*report* also submits to Razor/Pyzor/DCC). With "Reclassify the
+  filter (*report* also submits to Razor/Pyzor — see Troubleshooting for the
+  one-time setup `engine configure` does). With "Reclassify the
   database" on, the log entry's spam flag follows.
 - **Release (resend)** — to the original recipients. **Release (forward)** —
   to the address typed in the box. **Deliver to INBOX** — straight into a local

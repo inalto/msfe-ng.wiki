@@ -47,6 +47,147 @@ the Exim message-id format* when the probe would go wrong, and the monitor
 cron moves misfiled files every 5 minutes (**Queues → Fix misplaced spool
 files** / `msfe-ng service spool-repair` do it by hand).
 
+## Two MailScanner engines (ConfigServer's `/usr/mailscanner` tree)
+
+Servers migrated from ConfigServer MSFE often still run its bundled engine —
+`/usr/mailscanner/usr/sbin/MailScanner` (5.4.x, under cPanel's perl) with
+`/usr/mailscanner/etc/MailScanner.conf` — while `msfe-ng engine install` put
+the MailScanner 5.5 RPM at `/usr/sbin/MailScanner`. MSFE-NG follows the engine
+the service actually runs: it takes the binary from `MailScanner.service`'s
+`ExecStart` (or the tree next to `mailscanner_conf`), and reads that engine's
+perl, `ms-update-phishing` and `defaults` file from the same place. So with
+`mailscanner_conf = "/usr/mailscanner/etc/MailScanner.conf"` in
+`/etc/msfe-ng/config.toml`, the Health Check lints the 5.4 engine, the doctor
+tests SpamAssassin under cPanel's perl, and the phishing fix names the right
+updater. `msfe-ng engine status` and the doctor's first line print which
+engine and version were found.
+
+A 5.4 engine has no `Exim Command` directive (it is a syntax error there), so
+*Configure for Exim* leaves it out — and comments out one left by an older
+MSFE-NG. It also has no support for Exim ≥ 4.97 long message ids at all; the
+doctor warns about that and the monitor keeps re-filing misplaced spool
+files, but the real fix is the 5.5 engine.
+
+## Exim already wired the ConfigServer way (`exim_outgoing.conf`)
+
+The original MSFE's "old method" routes mail with two Exim configurations:
+`/etc/exim.conf` spools into `/var/spool/exim_incoming` with `queue_only`, and
+`/etc/exim_outgoing.conf` delivers from `/var/spool/exim`. MSFE-NG recognises
+that layout — the doctor reports *Exim wired to MailScanner (two-config
+method)* — and *Configure for Exim* keeps what it needs:
+
+```
+Incoming Queue Dir = /var/spool/exim_incoming/input/*   (the /* takes the split subdirs)
+Split Exim Spool   = yes
+Sendmail2          = /usr/sbin/exim -C /etc/exim_outgoing.conf
+```
+
+Without the `-C`, MailScanner hands released messages to an Exim that looks
+for them in the *incoming* spool and logs `Spool file … -D not found`.
+**Wire** and **Unwire** refuse to touch that layout: MSFE-NG never layers its
+named queue over it. To switch to the named-queue method, undo the two-config
+setup with the tools that created it first.
+
+## Daily cron mail: `gzip: phishing.bad.sites.conf.master.gz: not in gzip format`
+
+MailScanner's `cron.daily` job (`ms-cron DAILY` → `ms-update-phishing`) fetches
+the phishing site lists from `phishing.mailscanner.info`, which sits behind
+Cloudflare. Cloudflare answers the HTTP/2 fingerprint of older `curl` builds
+with a 403 challenge page; the upstream script saves that HTML as the `.gz`,
+`gunzip` rejects it, and the lists silently stay at whatever the RPM shipped.
+The same request over HTTP/1.1 is served, so *Configure for Exim* (`msfe-ng
+engine configure`, also run on every upgrade) patches `ms-update-phishing` to
+use `curl -f --http1.1` (backup in `ms-update-phishing.msfe-ng.bak`) and
+deletes the HTML saved as `.gz`, whose timestamp would otherwise keep the
+next download answering *304 Not Modified*. The
+doctor check *phishing site lists updating* warns when
+`phishing.bad.sites.conf` is more than three days old and names the fix; a
+MailScanner package upgrade reverts the patch, which the next `engine
+configure` reapplies. Set `ms_cron_ps=0` in `/etc/MailScanner/defaults` to turn
+the daily update off instead — the doctor then reports the check as OK.
+
+## Spam report: `razor2 report failed: ... report requires authentication`
+
+`spamassassin -r` (the *spam & report* action) submits the message to Razor
+and Pyzor. Razor only accepts reports from a registered identity, and
+SpamAssassin's Bayes DB and the Razor/Pyzor client state all live in the
+*home directory of whoever runs them* — a problem on cPanel, where
+MailScanner's scanning children run as `mailnull` but inherit root's `HOME`,
+which they cannot read. The symptoms: `BAYES_*` and `PYZOR_CHECK` never fire
+under MailScanner, training from the UI goes into root's `~/.spamassassin`
+(a DB MailScanner never opens), and reports fail as above.
+
+*Configure for Exim* (`msfe-ng engine configure`, also run on every upgrade)
+sets it up the way MailScanner documents it:
+
+- `SpamAssassin User State Dir = /var/spool/MailScanner/spamassassin`, owned by
+  the scan user — the one Bayes DB that MailScanner scans with and every UI
+  learn action trains (`sa-learn --dbpath` on that DB).
+- Shared, world-readable `.razor` and `.pyzor` homes under
+  `/etc/mail/spamassassin`, referenced from `spamassassin.conf` via
+  `razor_config` and `pyzor_options --homedir` (managed block, backup kept).
+  `razor-admin -register` runs once to create the reporting identity.
+
+The doctor checks *Bayes DB shared with MailScanner*, *Razor reporting
+identity* and *Pyzor shared home* warn when any piece is missing. DCC is
+not set up: it is not open source and not packaged for EL.
+
+## DNS blocklists: `RCVD_IN_ZEN_BLOCKED_OPENDNS`, `URIBL_BLOCKED`, `RCVD_IN_DNSWL_BLOCKED`
+
+Those 0.0 "ADMINISTRATOR NOTICE" rules mean the blocklist answered the query
+with a *refusal* code rather than data: Spamhaus (ZEN, DBL) and DNSWL reject
+queries relayed through shared or public resolvers (a hosting provider's
+resolver, 8.8.8.8, OpenDNS…), and URIBL rate-limits them. SpamAssassin then
+scores without its most valuable lists, silently. The doctor check *DNS
+blocklists answering* asks each list (Spamhaus ZEN and DBL, DNSWL, URIBL, and
+every entry of MailScanner's `Spam List`) for its documented test record
+through the system resolver and reports which ones refuse or never answer,
+plus the resolver in use when it is not on loopback. The lists are probed at
+most every ten minutes; each change of verdict is logged by the daemon
+(`journalctl -u msfe-ng | grep 'DNS blocklists'`).
+
+The fix is a private recursive resolver on the server itself. On cPanel the
+port is held by PowerDNS (authoritative), so bind it to the public addresses
+and run unbound on loopback:
+
+```sh
+dnf -y install unbound
+# /etc/pdns/pdns.conf — cPanel keeps custom lines across updates
+echo "local-address=<public IPv4>, <public IPv6>" >> /etc/pdns/pdns.conf
+/scripts/restartsrv_pdns
+# /etc/unbound/local.d/local.conf
+#   interface: 127.0.0.1
+#   interface: ::1
+#   access-control: 127.0.0.0/8 allow
+#   access-control: ::1 allow
+systemctl enable --now unbound
+# /etc/resolv.conf: nameserver 127.0.0.1 ONLY — do not keep the provider's
+# resolver as a fallback: glibc and SpamAssassin switch to it on any error
+# and the lists' refusal codes come back. With network-scripts set
+# PEERDNS=no and DNS1=127.0.0.1 in ifcfg-eth0 so dhclient does not write it
+# back; give unbound Restart=on-failure.
+dig +short 2.0.0.127.zen.spamhaus.org   # expect 127.0.0.2/4/10, not 127.255.255.254
+```
+
+Lists that never answer are dead: SORBS shut down in 2024, yet MailScanner
+5.5.3 ships `Spam List = BARRACUDA SORBS SPAMCOP` (and no longer defines
+SORBS), so every message waited on it until `Spam List Timeout`. *Configure
+for Exim* drops undefined and known-defunct entries from `Spam List`.
+
+## A spam shows as `not spam (too large)`
+
+MailScanner skips *every* spam check — RBLs and SpamAssassin — for messages
+bigger than `Max Spam Check Size`, and 5.5.3 ships that at `200k`, a size any
+HTML newsletter with inline images exceeds. Such mail is logged with the
+report `not spam (too large)` and delivered unscored (on cPanel the
+account's own Apache SpamAssassin may still tag it — that is the
+`X-Spam-Status` header, not MailScanner's). *Configure for Exim* raises a
+stock-sized limit to `2M`; a larger or ruleset value set by hand is kept.
+SpamAssassin itself still only reads the first `Max SpamAssassin Size`
+(200k) of each message, so the cost is small. The doctor check *large
+messages get spam-checked* reports how many messages were skipped in the
+last 30 days.
+
 ## Quarantine writes fail / gaps in the date directories
 
 The quarantine must be owned by the user MailScanner runs as. *Configure for
@@ -59,6 +200,14 @@ MailScanner only reads its configuration at startup, so MSFE-NG reloads it
 only when a generated rule file actually changed. If you see restarts every
 10 minutes, something else is rewriting the rules — check the *stray* flags on
 the [Rules](Rules) tab.
+
+## Following one message through the logs
+
+The [Logs](Logs) tab searches the **whole** current mail log or Exim mainlog
+for a message id, address or host — no need to `grep` on the server. Start
+from the newest hit and step **◀ older** to see the message arrive, get
+scanned and be delivered or deferred; every occurrence is highlighted in
+context.
 
 ## Getting the daemon's view directly
 
