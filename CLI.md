@@ -9,6 +9,7 @@ msfe-ng health                      check the running daemon via its Unix socket
 msfe-ng panel                       report the detected control panel
 msfe-ng config                      print the effective config as JSON (password redacted)
 msfe-ng doctor                      check every link of the scanning chain; names each fix
+msfe-ng upgrade [--check]           upgrade MSFE-NG to the latest release (or just compare versions)
 msfe-ng version | help
 
 msfe-ng sync [--dry-run]            policy → MailScanner rule files (cron: every 10 min)
@@ -17,9 +18,11 @@ msfe-ng rules adopt [--from <dir>]  borrow existing on-disk rules into the custo
 msfe-ng import <dir> [--save]       import a legacy ConfigServer MSFE dir (e.g. /usr/msfe)
 
 msfe-ng engine <status|install|configure|enable|disable|lint>
+msfe-ng engine migrate-legacy [--run]        ConfigServer MailScanner → the RPM (preflight without --run)
 msfe-ng engine <wire|unwire> [--dry-run]     route mail through MailScanner via Exim (or undo)
 msfe-ng service <status|start|stop|reload|restart|queue-fix|spool-repair>
 msfe-ng exim <status|enable-scanning|disable-scanning>   the mailflow kill switch
+msfe-ng exim <enable|disable>-cpanel-spamassassin        cPanel's own SpamAssassin (double scan; Forced Global OFF)
 msfe-ng mailscanner <status|enable-logging|disable-logging>
 
 msfe-ng monitor [--dry-run]         auto-clean rules, spool repair, Telegram alerts (cron: every 5 min)

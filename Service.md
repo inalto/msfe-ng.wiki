@@ -20,6 +20,18 @@ the right.
   incoming spool directory. Safe to re-run.
 - **Enable / Disable MailScanner (mailflow)** — the instant kill switch: with
   scanning disabled, mail bypasses MailScanner entirely (Exim delivers directly).
+- **Disable cPanel SpamAssassin (double scan)** (cPanel only) — cPanel's own
+  Apache SpamAssassin runs in Exim *before* MailScanner sees the message, for
+  every account with Spam Filters on (or all of them under WHM's *Forced
+  Global ON*): two scores, two thresholds, cPanel's own `+spam` folders.
+  That Exim ACL has no off switch, so the button turns Spam Filters off for
+  each such account through cPanel's own API (`uapi SpamAssassin
+  disable_spam_assassin`), clears *Forced Global ON* if set, and remembers
+  the accounts in `/etc/msfe-ng/cpanel-sa-accounts`; **Restore** turns them
+  back on. An account can still re-enable Spam Filters in cPanel — the
+  status line and the doctor check *cPanel SpamAssassin double scan* show it
+  (remove the *Spam Filters* feature in WHM → Feature Manager to prevent
+  that). CLI: `msfe-ng exim <enable|disable>-cpanel-spamassassin`.
 - **Update rules now** — runs a sync immediately (also every 10 min by cron).
 - **Wire Exim → MailScanner / Unwire** — adds (or removes) the Exim named queue
   that holds incoming mail for scanning. **Preview wiring (dry-run)** prints
@@ -50,5 +62,24 @@ Opens the [end-user panel](End-user-panel) impersonating an account (root only)
 
 ## Updates
 
-**Check for updates** compares the installed version with the latest GitHub
-release. Upgrade with the same one-liner as the install ([Installation](Installation)).
+**Check for updates** compares MSFE-NG with its latest GitHub release and the
+MailScanner engine with the latest MailScanner v5 release. When something is
+newer, an **Upgrade … now** button appears:
+
+- **Upgrade MSFE-NG now** — downloads the release, verifies its checksum and
+  runs the installer (the same as the install one-liner). The daemon restarts
+  in the middle; the console keeps polling and the page reloads once the new
+  version answers. Settings, policy and wiring are kept.
+- **Upgrade MailScanner now** — only for the RPM engine (`/usr/sbin/MailScanner`):
+  installs the newer RPM, checks its perl dependencies, re-applies *Configure
+  for Exim* and restarts MailScanner. Mail queues meanwhile. A ConfigServer
+  engine (`/usr/mailscanner`) is not upgraded in place — see [Migration](Migration).
+
+**Migrate from ConfigServer MailScanner** appears as its own card while the
+legacy `/usr/mailscanner` tree exists — see [Migration](Migration) for what it
+does, step by step.
+
+All of these run as **background jobs**: transient systemd units that survive the
+daemon's own restart, logging to `/var/log/msfe-ng/jobs/<job>.log`. The job
+console under the card follows the log; reopening the tab while a job runs
+picks it up again. CLI: `msfe-ng upgrade [--check]`, `msfe-ng engine install`.
