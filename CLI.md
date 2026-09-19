@@ -34,7 +34,17 @@ msfe-ng spambox <enable|disable|status>
 
 msfe-ng db-migrate [--status]       apply / list SQL migrations
 msfe-ng db <backup|fix|bayes-repair|bayes-recreate>
-msfe-ng backup <file.tgz> | restore <file.tgz>      config + policy
+msfe-ng conf test [--no-lint] [--json] [--with <id>=<file>]   lint + cross-file checks as findings (exit 1 on a failure)
+msfe-ng conf test-message <clean|gtube|eicar|file.eml> [--offline] [--json]   what the chain would do with a message
+msfe-ng snapshot export [file] [--only mailscanner|msfe]   MailScanner etc tree + /etc/msfe-ng as one tar.gz
+msfe-ng snapshot import <file> [--dry-run] [--only …] [--yes]   compare with this host, import chosen files
+msfe-ng snapshot list
+msfe-ng backup <file.tgz> | restore <file.tgz>      aliases: snapshot export/import --only msfe
+msfe-ng delivery test <address> [--ip <ip>] [--selector <s>] [--audit] [--days <n>] [--json | --html] [--force]   deliverability diagnostic (+ cPanel audit; exit 1 on a failure, 3 on a bad address)
+msfe-ng delivery eml <file.eml> [--bounce] [--address <a>] [--ip <ip>] [--selector <s>] [--audit] [--json | --html]   the same for a saved message, or a bounce taken apart
+msfe-ng delivery inbox <install [--dry-run] | uninstall [--dry-run] | status | new | poll <token> [--json] | remove <token> | sweep>   the diagnostic inbox (dt-<token>@<host> addresses via exim.conf.local)
+msfe-ng delivery testmail --from <hosted address> --to <address> [--tag <t>] [--follow <secs>] [--json]   send a real test message and follow it through the Exim log
+msfe-ng delivery monitor <list [--json] | add <address> [--interval-mins n] [--audit] [--ip ..] [--selector ..] | remove <id|address> | run [--dry-run] [--id n]>   scheduled re-tests (history in MySQL, regressions to Telegram)
 ```
 
 Environment: `MSFE_NG_SOCKET` (daemon socket), `MSFE_NG_CONFIG` (config file),
@@ -51,6 +61,7 @@ Seeded by the installer with comments; editable from the [Config](Config) tab.
 | Interface & release | `refresh_secs`, `rows_per_page`, `view_new_window`, `learn_updates_db`, `forward_subject`, `forward_body`, `release_from`, `spamcop_address`, `dovecot_lda`, `csf_comment_default`, `geoip_url` |
 | Queue auto-clean | `queue_clean_frozen_hours`, `queue_clean_bounce_hours`, `queue_clean_spam_score` |
 | Telegram | `telegram_bot_token`, `telegram_chat_id`, `alert_queue_size`, `alert_scan_stuck_mins`, `alert_burst_per_hour`, `alert_cooldown_mins` |
+| Delivery test | `delivery_runs_per_min`, `delivery_cache_secs`, `delivery_log_days`, `delivery_max_monitors`, `delivery_helo` |
 
 `mailscanner_conf` is seeded with the engine's conf found at install time
 (`/etc/MailScanner/MailScanner.conf`, or ConfigServer's
