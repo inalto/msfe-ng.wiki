@@ -37,6 +37,7 @@ msfe-ng spambox <enable|disable|status>
 msfe-ng db-migrate [--status]       apply / list SQL migrations
 msfe-ng db <backup|fix|bayes-repair|bayes-recreate>
 msfe-ng conf test [--no-lint] [--json] [--with <id>=<file>]   lint + cross-file checks as findings (exit 1 on a failure)
+msfe-ng conf grep <text>            find a text in every configuration file (case-insensitive; id:line: text)
 msfe-ng conf test-message <clean|gtube|eicar|file.eml> [--offline] [--json]   what the chain would do with a message
 msfe-ng snapshot export [file] [--only mailscanner|msfe]   MailScanner etc tree + /etc/msfe-ng as one tar.gz
 msfe-ng snapshot import <file> [--dry-run] [--only …] [--yes]   compare with this host, import chosen files
@@ -62,6 +63,7 @@ Seeded by the installer with comments; editable from the [Config](Config) tab.
 | Paths | `mailscanner_conf`, `mailscanner_custom_dir`, `mailscanner_rules_dir`, `mailscannerq_conf`, `spambox_conf`, `quarantine_dir`, `archive_dir`, `maillog_path`, `exim_mainlog_path`, `backup_dir`, `socket`, `webroot` |
 | Interface & release | `refresh_secs`, `rows_per_page`, `view_new_window`, `learn_updates_db`, `forward_subject`, `forward_body`, `release_from`, `spamcop_address`, `dovecot_lda`, `csf_comment_default`, `geoip_url` |
 | Queue auto-clean | `queue_clean_frozen_hours`, `queue_clean_bounce_hours`, `queue_clean_spam_score` |
+| Doctor | `accept_exiscan` (keep cPanel's ClamAV pass in Exim on purpose; the double-scan notice becomes OK) |
 | Auto-ban | `autoban_high_enabled`, `autoban_high_count`, `autoban_high_window_secs`, `autoban_high_ban_secs`, the same `autoban_spam_*`, `autoban_telegram` |
 | Telegram | `telegram_bot_token`, `telegram_chat_id`, `alert_queue_size`, `alert_scan_stuck_mins`, `alert_burst_per_hour`, `alert_cooldown_mins` |
 | Delivery test | `delivery_runs_per_min`, `delivery_cache_secs`, `delivery_log_days`, `delivery_max_monitors`, `delivery_helo` |
