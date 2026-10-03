@@ -230,3 +230,25 @@ tab of your AbuseIPDB account), used only when you report an address by hand
 from the [client-IP view](Messages#report-to-abuseipdb). Like the bot token it
 is never shown again once saved: the label says *configured*; leave the field
 empty to keep it.
+
+## OSINT settings
+
+The [OSINT](OSINT) view is off until **OSINT lookups** is switched on in the
+**OSINT providers** card (it writes `osint_enabled`). The same card holds the
+optional **Have I Been Pwned API key** (`osint_hibp_key`) and the lookup mode
+(`osint_hibp_mode`): *direct* sends the full address to HIBP, *range* sends only a
+6-character hash prefix and needs the Pro/High RPM plan. The key is a secret: it is
+never shown again once saved (the label says *configured*), an empty field keeps it,
+and **Clear key** removes it. Only letters, digits, `-` and `_` are accepted. The card
+also takes a **Search key (Brave Search API)** (`osint_search_key`; the full address is
+sent in quotes to Brave Search, results are candidates only) and a **Validation key (Hunter)** (`osint_validation_key`;
+the full address is sent to Hunter, which checks the mailbox itself and uses the account's paid quota; the result is a vendor assertion, and Hunter is unticked by default on the OSINT view), each with its own
+**Clear** button and the same rules. The
+keys are stored in `config.toml`, which is readable by root and by the `mail` group (the
+MailScanner logging plugin needs it). Like the AbuseIPDB and Telegram secrets they are also
+visible in the Config tab's raw view, history and snapshot exports. The `config.toml` file holds the limits: `osint_runs_per_min`, `osint_max_concurrent`,
+`osint_deadline_secs`, `osint_max_external_queries`, `osint_cache_secs` and
+`osint_retention_hours`. Scheduled checks add `osint_max_monitors` (10),
+`osint_history_days` (90) and `osint_monitor_budget` (300 provider units a month,
+0 = unlimited); the defaults are listed on the OSINT page, and the alerts use the
+Telegram settings and `alert_cooldown_mins`.
